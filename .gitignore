@@ -1,0 +1,17 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+
+# Personal files
+resume/
+
+# n8n state
+n8n_data/
+
+# Local data outputs / logs (may contain personal/company info)
+data/companies_normalized.csv
+data/sent_log.csv
+data/mittelstand_recruiter_emails_simple.csv

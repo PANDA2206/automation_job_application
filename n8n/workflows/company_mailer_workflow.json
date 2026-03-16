@@ -1,0 +1,353 @@
+{
+  "name": "Company Mailer With Resume + Duplicate Check",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1200,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{$env.COMPANIES_FILE_PATH}}"
+      },
+      "id": "3",
+      "name": "Read Companies CSV",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv"
+      },
+      "id": "4",
+      "name": "Extract Companies",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{$env.SENT_LOG_PATH}}"
+      },
+      "id": "5",
+      "name": "Read Sent Log",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv"
+      },
+      "id": "6",
+      "name": "Extract Sent Log",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const companies = $items('Extract Companies').map(i => i.json);\nconst sent = new Set($items('Extract Sent Log').map(i => String(i.json.email || '').trim().toLowerCase()).filter(Boolean));\n\nfunction firstName(name) {\n  const raw = String(name || '').trim();\n  if (!raw) return 'Hiring Team';\n  return raw;\n}\n\nreturn companies\n  .map((row) => ({\n    company_name: String(row.company_name || '').trim(),\n    contact_name: firstName(row.contact_name),\n    email: String(row.email || '').trim().toLowerCase(),\n    location: String(row.location || '').trim() || 'Germany',\n    job_title: String(row.job_title || '').trim(),\n    notes: String(row.notes || '').trim(),\n  }))\n  .filter((row) => row.email)\n  .filter((row) => !sent.has(row.email))\n  .map((row) => {\n    const subject = `Application for Opportunities at ${row.company_name || 'your company'} – Pankaj Rathi`;\n    const body = `Dear ${row.contact_name},\\n\\nI hope you are doing well.\\n\\nMy name is Pankaj Rathi, and I am reaching out to express my interest in opportunities at ${row.company_name || 'your company'}${row.location ? ` in the ${row.location} area` : ''}. I have a background in machine learning, data analysis, deep learning, and computer vision, and I am keen to contribute my skills in a challenging role.\\n\\nI have attached my resume for your review. I would be grateful if you could consider my profile for any relevant current or upcoming roles, especially those related to data science, machine learning, AI, or related engineering positions.\\n\\nThank you for your time and consideration. I would be happy to discuss my background further.\\n\\nBest regards,\\nPankaj Rathi\\nEmail: rathipankaj24@gmail.com\\nPhone: +49 17668691669\\nLocation: Erlangen, Germany`;\n    return { json: { ...row, subject, body } };\n  });"
+      },
+      "id": "7",
+      "name": "Build Unsent Queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1
+      },
+      "id": "8",
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{$env.RESUME_FILE_PATH}}"
+      },
+      "id": "9",
+      "name": "Read Resume",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        340,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combinationMode": "mergeByPosition"
+      },
+      "id": "10",
+      "name": "Merge Resume With Contact",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        560,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{$env.SENDER_NAME + ' <' + $env.SENDER_EMAIL + '>'}}",
+        "toEmail": "={{$json.email}}",
+        "subject": "={{$json.subject}}",
+        "emailType": "text",
+        "message": "={{$json.body}}",
+        "options": {
+          "appendAttribution": false,
+          "attachments": "data"
+        }
+      },
+      "id": "11",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.sendEmail",
+      "typeVersion": 2,
+      "position": [
+        800,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "command": "sh -c 'echo \"{{$json.email}}\" >> {{$env.SENT_LOG_PATH}}'"
+      },
+      "id": "12",
+      "name": "Append To Sent Log",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "id": "13",
+      "name": "Wait 1 Minute",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1280,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Companies CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Companies CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Companies CSV": {
+      "main": [
+        [
+          {
+            "node": "Extract Companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Companies": {
+      "main": [
+        [
+          {
+            "node": "Read Sent Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Sent Log": {
+      "main": [
+        [
+          {
+            "node": "Extract Sent Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Sent Log": {
+      "main": [
+        [
+          {
+            "node": "Build Unsent Queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Unsent Queue": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [
+          {
+            "node": "Merge Resume With Contact",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read Resume",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Resume": {
+      "main": [
+        [
+          {
+            "node": "Merge Resume With Contact",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Resume With Contact": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Append To Sent Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append To Sent Log": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1 Minute": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "pinData": {}
+}

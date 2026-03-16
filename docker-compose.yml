@@ -1,0 +1,27 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n-company-mailer
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env
+    environment:
+      - N8N_HOST=${N8N_HOST}
+      - N8N_PORT=${N8N_PORT}
+      - N8N_PROTOCOL=${N8N_PROTOCOL}
+      - WEBHOOK_URL=${WEBHOOK_URL}
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+      - TZ=${TZ}
+      - NODES_EXCLUDE=${NODES_EXCLUDE}
+      - N8N_RESTRICT_FILE_ACCESS_TO=${N8N_RESTRICT_FILE_ACCESS_TO}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - COMPANIES_FILE_PATH=${COMPANIES_FILE_PATH}
+      - SENT_LOG_PATH=${SENT_LOG_PATH}
+      - RESUME_FILE_PATH=${RESUME_FILE_PATH}
+      - SENDER_NAME=${SENDER_NAME}
+      - SENDER_EMAIL=${SENDER_EMAIL}
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+      - ./:/files
